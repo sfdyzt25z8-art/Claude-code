@@ -55,3 +55,15 @@ data-aware fallback when no API key is configured). Built with React, TypeScript
 Tailwind CSS, and Zustand; all data is stored locally in the browser.
 
 - App source: [`focusflow/`](focusflow/README.md)
+
+## Reality Quest
+
+A mobile-first gamified productivity app — turn real-life tasks into quests and earn XP,
+coins, levels, achievements, and streaks. Includes an Adventure Map with six unlockable
+fantasy areas, a customizable cartoon character with an SVG avatar and shop, an AI Quest
+Master that generates safe real-world quests (with a local template fallback when no API
+key is configured), mini-games, a local friends/leaderboard system, and full onboarding —
+all with guest and local email/password authentication. Built with React, TypeScript, Vite,
+Tailwind CSS, and Zustand; all data is stored locally in the browser.
+
+- App source: [`reality-quest/`](reality-quest/README.md)
