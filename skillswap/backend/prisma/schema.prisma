@@ -1,0 +1,286 @@
+// SkillSwap - Prisma schema
+// SQLite by default for zero-config local dev; point DATABASE_URL at Postgres/MySQL in prod.
+// SQLite has no native enum type, so enum-like fields are plain Strings validated by Zod
+// at the API boundary (see src/routes/*.ts) - the allowed values are documented inline below.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Core ----------
+
+model User {
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  passwordHash       String
+  username           String   @unique
+  firstName          String
+  bio                String   @default("")
+  avatarEmoji        String   @default("🙂")
+  avatarColor        String   @default("#6366f1")
+
+  isMinor            Boolean  @default(false)
+  allowInPerson      Boolean  @default(false)
+  showOnlineStatus   Boolean  @default(true)
+  discoverable       Boolean  @default(true)
+
+  goals              String   @default("")
+  weeklyHours        Int      @default(2)
+  preferredFormats   String   @default("[]") // JSON array of: CHAT | VIDEO_CALL | IN_PERSON | SHARED_PROJECT
+
+  role               String   @default("USER") // USER | ADMIN
+  plan               String   @default("FREE") // FREE | PRO
+  moderationStatus   String   @default("ACTIVE") // ACTIVE | WARNED | RESTRICTED | BANNED
+
+  onboardingComplete Boolean  @default(false)
+
+  currentStreak        Int      @default(0)
+  longestStreak         Int      @default(0)
+  lastSessionDate       DateTime?
+  totalLearningMinutes  Int      @default(0)
+
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  lastActiveAt       DateTime @default(now())
+  deletedAt          DateTime?
+
+  skills             UserSkill[]
+  goalsList          LearningGoal[]
+  sentReports        Report[]           @relation("ReporterReports")
+  receivedReports    Report[]           @relation("ReportedReports")
+  blocksMade         Block[]            @relation("BlockerBlocks")
+  blocksReceived     Block[]            @relation("BlockedByBlocks")
+  notifications      Notification[]
+  passwordResets     PasswordResetToken[]
+  achievements       UserAchievement[]
+  subscription       Subscription?
+
+  matchesAsA         Match[]            @relation("MatchUserA")
+  matchesAsB         Match[]            @relation("MatchUserB")
+
+  conversationsAsA   Conversation[]     @relation("ConversationUserA")
+  conversationsAsB   Conversation[]     @relation("ConversationUserB")
+
+  messagesSent       Message[]          @relation("MessageSender")
+
+  sessionsHosted     LearningSession[]  @relation("SessionHost")
+  sessionsPartnered  LearningSession[]  @relation("SessionPartner")
+
+  sessionNotes       SessionNote[]
+
+  aiConversations    AiMessage[]
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Skill {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  category  String   @default("OTHER") // TECHNOLOGY | LANGUAGE | MUSIC | ART_DESIGN | BUSINESS | FITNESS_HEALTH | COOKING | WRITING | ACADEMIC | LIFESTYLE | OTHER
+  createdAt DateTime @default(now())
+
+  userSkills    UserSkill[]
+  learningGoals LearningGoal[]
+  sessions      LearningSession[]
+}
+
+model UserSkill {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillId   String
+  skill     Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  type      String   // TEACH | LEARN
+  level     String   @default("BEGINNER") // BEGINNER | INTERMEDIATE | ADVANCED
+  createdAt DateTime @default(now())
+
+  @@unique([userId, skillId, type])
+  @@index([skillId, type])
+}
+
+model LearningGoal {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  skillId    String?
+  skill      Skill?    @relation(fields: [skillId], references: [id])
+  targetDate DateTime?
+  status     String    @default("ACTIVE") // ACTIVE | COMPLETED | ARCHIVED
+  progress   Int       @default(0)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Match {
+  id        String   @id @default(cuid())
+  userAId   String
+  userA     User     @relation("MatchUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userBId   String
+  userB     User     @relation("MatchUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  score     Int
+  reasons   String   // JSON string array of human-readable explanation strings
+  status    String   @default("SUGGESTED") // SUGGESTED | CONNECTED | DISMISSED
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
+}
+
+model Conversation {
+  id            String    @id @default(cuid())
+  userAId       String
+  userA         User      @relation("ConversationUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userBId       String
+  userB         User      @relation("ConversationUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  createdAt     DateTime  @default(now())
+  lastMessageAt DateTime  @default(now())
+  deletedByA    Boolean   @default(false)
+  deletedByB    Boolean   @default(false)
+
+  messages      Message[]
+
+  @@unique([userAId, userBId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  body           String
+  createdAt      DateTime     @default(now())
+  readAt         DateTime?
+
+  reports        Report[]
+
+  @@index([conversationId])
+}
+
+model LearningSession {
+  id                String    @id @default(cuid())
+  hostId            String
+  host              User      @relation("SessionHost", fields: [hostId], references: [id], onDelete: Cascade)
+  partnerId         String?
+  partner           User?     @relation("SessionPartner", fields: [partnerId], references: [id])
+  skillId           String
+  skill             Skill     @relation(fields: [skillId], references: [id])
+  topic             String
+  scheduledAt       DateTime
+  durationMinutes   Int       @default(30)
+  format            String    @default("ONLINE") // ONLINE | IN_PERSON
+  goals             String    @default("")
+  status            String    @default("SCHEDULED") // SCHEDULED | COMPLETED | CANCELLED
+  recurrence        String    @default("NONE") // NONE | WEEKLY | BIWEEKLY
+  recurrenceEndDate DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  notes             SessionNote[]
+
+  @@index([hostId])
+  @@index([partnerId])
+}
+
+model SessionNote {
+  id        String          @id @default(cuid())
+  sessionId String
+  session   LearningSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime        @default(now())
+
+  @@unique([sessionId, userId])
+}
+
+model UserAchievement {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badgeKey  String
+  earnedAt  DateTime @default(now())
+
+  @@unique([userId, badgeKey])
+}
+
+model Report {
+  id             String   @id @default(cuid())
+  reporterId     String
+  reporter       User     @relation("ReporterReports", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedUserId String
+  reportedUser   User     @relation("ReportedReports", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  messageId      String?
+  message        Message? @relation(fields: [messageId], references: [id])
+  reason         String   // SPAM | HARASSMENT | INAPPROPRIATE_CONTENT | SCAM_OR_FRAUD | SAFETY_CONCERN | OTHER
+  details        String   @default("")
+  status         String   @default("OPEN") // OPEN | REVIEWED | ACTIONED | DISMISSED
+  createdAt      DateTime @default(now())
+
+  @@index([reportedUserId])
+}
+
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blocker   User     @relation("BlockerBlocks", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String
+  blocked   User     @relation("BlockedByBlocks", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   // NEW_MATCH | NEW_MESSAGE | SESSION_REMINDER | SESSION_INVITE | ACHIEVEMENT_EARNED | SYSTEM
+  title     String
+  body      String   @default("")
+  link      String   @default("")
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Subscription {
+  id               String    @id @default(cuid())
+  userId           String    @unique
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan             String    @default("FREE") // FREE | PRO
+  currentPeriodEnd DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model AiMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String   // user | assistant
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}

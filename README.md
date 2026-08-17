@@ -55,3 +55,16 @@ data-aware fallback when no API key is configured). Built with React, TypeScript
 Tailwind CSS, and Zustand; all data is stored locally in the browser.
 
 - App source: [`focusflow/`](focusflow/README.md)
+
+## SkillSwap
+
+A full-stack app for trading skills instead of paying for lessons — list what you can teach
+and what you want to learn, get matched with compatible learning partners with a transparent
+compatibility score and explanation, schedule 1:1 sessions, track streaks and achievement
+badges, and get help from SkillCoach, a built-in AI learning coach (with a demo fallback when
+no API key is configured). Includes full auth, safety tooling (block/report, stricter defaults
+for minors), in-app messaging, and an optional SkillSwap Pro tier. Built with Express, Prisma,
+and SQLite on the backend and React, TypeScript, Vite, Tailwind CSS, and Zustand on the
+frontend.
+
+- App source: [`skillswap/`](skillswap/README.md)
